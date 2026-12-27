@@ -15,7 +15,7 @@ from typing import IO, Any
 from pydantic import ValidationError
 from typing_extensions import Self
 
-from crewai.mcp.exceptions import MCPConnectionError
+from crewai.mcp.exceptions import MCPReplyLostError
 from crewai.mcp.transports.base import BaseTransport, TransportType
 from crewai.mcp.types import JSONRPCMessage
 
@@ -119,7 +119,7 @@ def _read_stdout(
                 continue
             loop.call_soon_threadsafe(deliver, message)
         loop.call_soon_threadsafe(
-            deliver, MCPConnectionError("The MCP server process closed its output.")
+            deliver, MCPReplyLostError("The MCP server process closed its output.")
         )
     except RuntimeError:
         # The event loop closed without disconnect(); nobody is listening.

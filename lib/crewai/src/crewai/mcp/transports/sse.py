@@ -9,7 +9,7 @@ import httpx
 from pydantic import ValidationError
 from typing_extensions import Self
 
-from crewai.mcp.exceptions import MCPConnectionError, error_for_status
+from crewai.mcp.exceptions import MCPReplyLostError, error_for_status
 from crewai.mcp.transports._event_stream import iter_events, stream_on_origin
 from crewai.mcp.transports.base import BaseTransport, TransportType
 from crewai.mcp.types import JSONRPCMessage
@@ -103,7 +103,7 @@ class SSETransport(BaseTransport):
     async def _read(
         self, client: httpx.AsyncClient, endpoint: asyncio.Future[str]
     ) -> None:
-        ended_by: Exception = MCPConnectionError(
+        ended_by: Exception = MCPReplyLostError(
             "The MCP server closed its event stream."
         )
         try:

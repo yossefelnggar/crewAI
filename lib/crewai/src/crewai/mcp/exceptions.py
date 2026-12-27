@@ -44,7 +44,16 @@ class MCPConnectionError(ConnectionError):
         self.status_code = status_code
 
 
-class MCPToolCallOutcomeUnknownError(ConnectionError):
+class MCPReplyLostError(MCPConnectionError):
+    """Raised when the reply to a request that was written never arrived.
+
+    The request reached the server, so the tool may have run; only the answer
+    was lost with the stream. Callers that must not repeat a side effect treat
+    this as an unknown outcome rather than a failed call.
+    """
+
+
+class MCPToolCallOutcomeUnknownError(MCPConnectionError):
     """Raised when a ``tools/call`` was sent and no answer came back in time.
 
     A timeout on a request that has already left the client says nothing about

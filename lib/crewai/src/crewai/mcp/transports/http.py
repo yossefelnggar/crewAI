@@ -9,7 +9,11 @@ import httpx
 from pydantic import ValidationError
 from typing_extensions import Self
 
-from crewai.mcp.exceptions import MCPConnectionError, error_for_status
+from crewai.mcp.exceptions import (
+    MCPConnectionError,
+    MCPReplyLostError,
+    error_for_status,
+)
 from crewai.mcp.transports._event_stream import iter_events, stream_on_origin
 from crewai.mcp.transports.base import BaseTransport, TransportType
 from crewai.mcp.types import JSONRPCMessage
@@ -232,7 +236,7 @@ class HTTPTransport(BaseTransport):
                     if exchange.malformed
                     else ""
                 )
-                raise MCPConnectionError(
+                raise MCPReplyLostError(
                     f"The MCP server closed the response stream before answering.{detail}"
                 ) from exchange.malformed
             await asyncio.sleep(exchange.resume_delay)

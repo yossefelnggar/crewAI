@@ -287,3 +287,54 @@ def test_native_tool_reports_a_gateway_error_as_a_tool_failure():
     assert isinstance(result, ToolFailure)
     assert result.reason is ToolFailureReason.OUTCOME_UNKNOWN
     assert len(server.calls("tools/call")) == 1
+
+
+def _server_that_accepts_the_call_then_closes() -> ScriptedServer:
+    """Take the request, then end the stream with a comment and no answer."""
+
+    def respond(request: Request) -> Reply:
+        if request.json and request.json.get("method") == "tools/call":
+            return Reply(events=[": bye\n\n"])
+        return minimal_mcp(request)
+
+    return ScriptedServer(respond)
+
+
+def test_client_reports_a_reply_lost_with_the_stream_as_unknown():
+    """A stream that closes before the answer leaves the outcome open."""
+    server = _server_that_accepts_the_call_then_closes()
+
+    async def call(url: str) -> MCPToolCallOutcomeUnknownError:
+        client = MCPClient(HTTPTransport(url=f"{url}/mcp"), execution_timeout=5)
+        try:
+            with pytest.raises(MCPToolCallOutcomeUnknownError) as raised:
+                await client.call_tool_result("refund", {"amount": 10})
+        finally:
+            await client.disconnect()
+        return raised.value
+
+    with serve(server) as url:
+        error = asyncio.run(call(url))
+
+    assert len(server.calls("tools/call")) == 1
+    assert "closed the response stream before answering" in str(error)
+
+
+def test_native_tool_reports_a_reply_lost_with_the_stream_as_a_tool_failure():
+    """The ReAct path must not resend a call whose reply was lost."""
+    server = _server_that_accepts_the_call_then_closes()
+
+    with serve(server) as url:
+        tool = MCPNativeTool(
+            client_factory=lambda: MCPClient(
+                HTTPTransport(url=f"{url}/mcp"), execution_timeout=5
+            ),
+            tool_name="refund",
+            tool_schema={"description": "refund an order"},
+            server_name="pay",
+        )
+        result = tool.run(amount=10)
+
+    assert isinstance(result, ToolFailure)
+    assert result.reason is ToolFailureReason.OUTCOME_UNKNOWN
+    assert len(server.calls("tools/call")) == 1

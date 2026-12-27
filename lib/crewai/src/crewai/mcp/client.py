@@ -27,6 +27,7 @@ from crewai.mcp.exceptions import (
     MCPAuthenticationError,
     MCPConnectionError,
     MCPHTTPError,
+    MCPReplyLostError,
     MCPToolCallOutcomeUnknownError,
     error_for_status,
     error_type_for_status,
@@ -84,6 +85,9 @@ def _is_post_send_failure(error: BaseException) -> bool:
             # request before it failed. A 503 or a 500 is the service refusing
             # or failing before it ran anything.
             return current.status_code in {502, 504}
+        if isinstance(current, MCPReplyLostError):
+            # The request was written and the answer never came back.
+            return True
         if isinstance(current, (ConnectionResetError, BrokenPipeError)):
             return True
         # A ``ConnectionError`` the transport built from a response the server
